@@ -1,91 +1,71 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
+import api, { errMsg } from "../utils/api";
 
 export default function Register() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({
-    usn: "",
-    email: "",
-    phone: "",
-    address: "",
-    password: "",
-    confirm: "",
-  });
+  const [form, setForm] = useState({ usn: "", email: "", password: "", confirm: "" });
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     setError("");
-    if (form.password !== form.confirm) return setError("Passwords do not match");
-    setLoading(true);
+    if (form.password !== form.confirm) return setError("Passwords do not match.");
+    setBusy(true);
     try {
-      const { confirm, ...payload } = form;
-      const { data } = await axios.post("/auth/register", payload);
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-      navigate("/dashboard");
+      await api.post("/auth/register", { usn: form.usn.trim(), email: form.email.trim(), password: form.password });
+      navigate("/login");
     } catch (err) {
-      setError(err.response?.data?.message || "Registration failed");
+      setError(errMsg(err));
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
     <div className="auth-page">
-      <div className="auth-card">
-        <div className="brand">
-          <div className="brand-logo">S</div>
+      <form className="auth-card" onSubmit={submit}>
+        <div className="brand center">
+          <div className="logo">S</div>
           <div>
             <div className="brand-name">StudentMart</div>
             <div className="brand-sub">Your student space</div>
           </div>
         </div>
 
-        <span className="eyebrow">GET STARTED</span>
-        <h1>Create your account</h1>
-        <p className="subtitle">Join StudentMart and start exploring.</p>
+        <p className="eyebrow">GET STARTED</p>
+        <h1 className="auth-title">Create your account</h1>
+        <p className="muted">Join StudentMart to browse and shop products.</p>
 
-        {error && <div className="error-text">{error}</div>}
+        {error && <div className="alert error">{error}</div>}
 
-        <form onSubmit={handleSubmit}>
-          <div className="field">
-            <label>University Seat Number</label>
-            <input name="usn" placeholder="e.g. 035" value={form.usn} onChange={handleChange} required />
-          </div>
-          <div className="field">
-            <label>Email address</label>
-            <input type="email" name="email" placeholder="you@example.com" value={form.email} onChange={handleChange} required />
-          </div>
-          <div className="field">
-            <label>Phone</label>
-            <input name="phone" placeholder="Enter phone number" value={form.phone} onChange={handleChange} />
-          </div>
-          <div className="field">
-            <label>Address</label>
-            <input name="address" placeholder="Enter your address" value={form.address} onChange={handleChange} />
-          </div>
-          <div className="field">
-            <label>Password</label>
-            <input type="password" name="password" placeholder="Create a password" value={form.password} onChange={handleChange} required minLength={6} />
-          </div>
-          <div className="field">
-            <label>Confirm password</label>
-            <input type="password" name="confirm" placeholder="Re-enter your password" value={form.confirm} onChange={handleChange} required />
-          </div>
-          <button className="btn-gradient" type="submit" disabled={loading}>
-            {loading ? "Creating account..." : "Create Account →"}
-          </button>
-        </form>
+        <div className="field">
+          <label>University Seat Number (USN)</label>
+          <input name="usn" placeholder="Enter your USN" value={form.usn} onChange={change} required />
+        </div>
+        <div className="field">
+          <label>Email address</label>
+          <input type="email" name="email" placeholder="you@example.com" value={form.email} onChange={change} required />
+        </div>
+        <div className="field">
+          <label>Password</label>
+          <input type="password" name="password" placeholder="At least 6 characters" value={form.password} onChange={change} required />
+        </div>
+        <div className="field">
+          <label>Confirm password</label>
+          <input type="password" name="confirm" placeholder="Re-enter your password" value={form.confirm} onChange={change} required />
+        </div>
 
-        <p className="auth-switch">
+        <button className="btn-primary block" disabled={busy}>
+          {busy ? "Creating account…" : "Create Account →"}
+        </button>
+        <p className="auth-foot">
           Already have an account? <Link to="/login">Sign in</Link>
         </p>
-      </div>
+      </form>
     </div>
   );
 }

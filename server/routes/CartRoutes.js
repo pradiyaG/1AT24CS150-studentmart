@@ -1,110 +1,106 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const Cart = require("../models/Cart");
 const Product = require("../models/Product");
-const auth = require("../middleware/auth");
+const { protect } = require("../middleware/authMiddleware");
 
 const router = express.Router();
-router.use(auth);
+router.use(protect); // cart = any logged-in person (admin or user)
 
-// Stock is reserved while an item sits in the cart (13 -> 12 after adding one),
-// and returned to the product when it is removed / the cart is cleared.
+// Stock is reserved when an item goes in the cart and given back when it comes out.
+const reserve = (id, qty) =>
+  Product.findOneAndUpdate({ _id: id, stock: { $gte: qty } }, { $inc: { stock: -qty } });
+const release = (id, qty) => Product.updateOne({ _id: id }, { $inc: { stock: qty } });
 
-const getCart = async (userId) =>
-  (await Cart.findOne({ user: userId })) || (await Cart.create({ user: userId, items: [] }));
-
-const respond = async (res, cart) => {
-  const populated = await Cart.findById(cart._id).populate("items.product");
-  const items = populated.items.filter((i) => i.product);
-  res.json({
-    items,
-    totalItems: items.reduce((s, i) => s + i.quantity, 0),
-    subtotal: items.reduce((s, i) => s + i.quantity * i.product.price, 0),
-  });
+const shape = async (userId) => {
+  const cart = await Cart.findOne({ user: userId }).populate("items.product");
+  const items = (cart?.items || [])
+    .filter((i) => i.product) // skip products an admin has deleted
+    .map((i) => ({ product: i.product, quantity: i.quantity }));
+  return { items };
 };
+
+const getOrCreate = async (userId) =>
+  (await Cart.findOne({ user: userId })) || new Cart({ user: userId, items: [] });
+
+const checkId = (id) => mongoose.isValidObjectId(id);
 
 router.get("/", async (req, res) => {
   try {
-    await respond(res, await getCart(req.userId));
+    res.json(await shape(req.user._id));
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-// Add one unit
 router.post("/add", async (req, res) => {
   try {
-    const product = await Product.findOneAndUpdate(
-      { _id: req.body.productId, stock: { $gte: 1 } },
-      { $inc: { stock: -1 } },
-      { new: true }
-    );
-    if (!product) return res.status(400).json({ message: "Product is out of stock" });
+    const { productId } = req.body;
+    const qty = Math.max(1, parseInt(req.body.quantity, 10) || 1);
+    if (!checkId(productId)) return res.status(400).json({ message: "Invalid product." });
 
-    const cart = await getCart(req.userId);
-    const item = cart.items.find((i) => i.product.toString() === product._id.toString());
-    if (item) item.quantity += 1;
-    else cart.items.push({ product: product._id, quantity: 1 });
+    if (!(await reserve(productId, qty))) {
+      return res.status(400).json({ message: "Not enough stock available." });
+    }
+    const cart = await getOrCreate(req.user._id);
+    const item = cart.items.find((i) => i.product.toString() === productId);
+    if (item) item.quantity += qty;
+    else cart.items.push({ product: productId, quantity: qty });
     await cart.save();
-    await respond(res, cart);
+    res.json(await shape(req.user._id));
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    res.status(500).json({ message: err.message });
   }
 });
 
-// Increase / decrease by one: { productId, action: "inc" | "dec" }
 router.put("/update", async (req, res) => {
   try {
-    const { productId, action } = req.body;
-    const cart = await getCart(req.userId);
-    const item = cart.items.find((i) => i.product.toString() === productId);
-    if (!item) return res.status(404).json({ message: "Item not in cart" });
-
-    if (action === "inc") {
-      const product = await Product.findOneAndUpdate(
-        { _id: productId, stock: { $gte: 1 } },
-        { $inc: { stock: -1 } }
-      );
-      if (!product) return res.status(400).json({ message: "No more stock available" });
-      item.quantity += 1;
-    } else if (action === "dec" && item.quantity > 1) {
-      await Product.findByIdAndUpdate(productId, { $inc: { stock: 1 } });
-      item.quantity -= 1;
+    const { productId } = req.body;
+    const quantity = parseInt(req.body.quantity, 10);
+    if (!checkId(productId) || !(quantity >= 1)) {
+      return res.status(400).json({ message: "Invalid quantity." });
     }
+    const cart = await getOrCreate(req.user._id);
+    const item = cart.items.find((i) => i.product.toString() === productId);
+    if (!item) return res.status(404).json({ message: "Item is not in your cart." });
+
+    const diff = quantity - item.quantity;
+    if (diff > 0 && !(await reserve(productId, diff))) {
+      return res.status(400).json({ message: "Not enough stock available." });
+    }
+    if (diff < 0) await release(productId, -diff);
+    item.quantity = quantity;
     await cart.save();
-    await respond(res, cart);
+    res.json(await shape(req.user._id));
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    res.status(500).json({ message: err.message });
   }
 });
 
-// Remove one product line
 router.delete("/remove/:productId", async (req, res) => {
   try {
-    const cart = await getCart(req.userId);
+    const cart = await getOrCreate(req.user._id);
     const item = cart.items.find((i) => i.product.toString() === req.params.productId);
     if (item) {
-      await Product.findByIdAndUpdate(item.product, { $inc: { stock: item.quantity } });
+      await release(item.product, item.quantity);
       cart.items = cart.items.filter((i) => i !== item);
       await cart.save();
     }
-    await respond(res, cart);
+    res.json(await shape(req.user._id));
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    res.status(500).json({ message: err.message });
   }
 });
 
-// Clear cart
 router.delete("/clear", async (req, res) => {
   try {
-    const cart = await getCart(req.userId);
-    for (const item of cart.items) {
-      await Product.findByIdAndUpdate(item.product, { $inc: { stock: item.quantity } });
-    }
+    const cart = await getOrCreate(req.user._id);
+    for (const i of cart.items) await release(i.product, i.quantity);
     cart.items = [];
     await cart.save();
-    await respond(res, cart);
+    res.json({ items: [] });
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    res.status(500).json({ message: err.message });
   }
 });
 

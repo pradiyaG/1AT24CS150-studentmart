@@ -1,103 +1,96 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import api, { errMsg } from "../utils/api";
+import { useAuth } from "../context/AuthContext";
 
 export default function Edit() {
+  const { user, updateUser } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ usn: "", email: "", phone: "", address: "" });
-  const [pwd, setPwd] = useState({ currentPassword: "", newPassword: "" });
-  const [msg, setMsg] = useState({ type: "", text: "" });
+  const location = useLocation();
 
-  useEffect(() => {
-    axios
-      .get("/auth/me")
-      .then(({ data }) =>
-        setForm({ usn: data.usn, email: data.email, phone: data.phone || "", address: data.address || "" })
-      )
-      .catch(() => {});
-  }, []);
+  const [tab, setTab] = useState(location.state?.tab === "password" ? "password" : "details");
+  const [form, setForm] = useState({ usn: user.usn, email: user.email, phone: user.phone || "", address: user.address || "" });
+  const [pw, setPw] = useState({ currentPassword: "", newPassword: "", confirm: "" });
+  const [notice, setNotice] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const switchTab = (t) => { setTab(t); setNotice(null); };
 
-  const saveProfile = async (e) => {
+  const saveDetails = async (e) => {
     e.preventDefault();
+    setNotice(null);
+    setBusy(true);
     try {
-      const { data } = await axios.put("/auth/me", form);
-      localStorage.setItem("user", JSON.stringify(data));
-      navigate("/profile");
+      const { data } = await api.put("/auth/profile", form);
+      updateUser(data);
+      setNotice({ type: "success", text: "Profile updated." });
     } catch (err) {
-      setMsg({ type: "error", text: err.response?.data?.message || "Update failed" });
+      setNotice({ type: "error", text: errMsg(err) });
+    } finally {
+      setBusy(false);
     }
   };
 
-  const changePassword = async (e) => {
+  const savePassword = async (e) => {
     e.preventDefault();
+    setNotice(null);
+    if (pw.newPassword !== pw.confirm) return setNotice({ type: "error", text: "New passwords do not match." });
+    setBusy(true);
     try {
-      await axios.put("/auth/password", pwd);
-      setPwd({ currentPassword: "", newPassword: "" });
-      setMsg({ type: "success", text: "Password updated successfully" });
+      await api.put("/auth/password", { currentPassword: pw.currentPassword, newPassword: pw.newPassword });
+      setPw({ currentPassword: "", newPassword: "", confirm: "" });
+      setNotice({ type: "success", text: "Password updated." });
     } catch (err) {
-      setMsg({ type: "error", text: err.response?.data?.message || "Could not update password" });
+      setNotice({ type: "error", text: errMsg(err) });
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <div className="panel">
-      <span className="eyebrow">STUDENT WORKSPACE</span>
-      <h1>Edit Profile</h1>
+    <>
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">ACCOUNT SETTINGS</p>
+          <h1>Edit Profile</h1>
+        </div>
+        <button className="btn-primary" onClick={() => navigate("/profile")}>View Profile</button>
+      </div>
 
-      {msg.text && (
-        <div className={msg.type === "error" ? "error-text" : "success-text"}>{msg.text}</div>
-      )}
+      <div className="card form-card">
+        <div className="segmented wide">
+          <button type="button" className={tab === "details" ? "on" : ""} onClick={() => switchTab("details")}>✎ Profile Details</button>
+          <button type="button" className={tab === "password" ? "on" : ""} onClick={() => switchTab("password")}>⬨ Change Password</button>
+        </div>
 
-      <form onSubmit={saveProfile}>
-        <div className="field">
-          <label>University Seat Number</label>
-          <input name="usn" value={form.usn} onChange={handleChange} required />
-        </div>
-        <div className="field">
-          <label>Email address</label>
-          <input type="email" name="email" value={form.email} onChange={handleChange} required />
-        </div>
-        <div className="field">
-          <label>Phone</label>
-          <input name="phone" value={form.phone} onChange={handleChange} />
-        </div>
-        <div className="field">
-          <label>Address</label>
-          <input name="address" value={form.address} onChange={handleChange} />
-        </div>
-        <button className="btn-gradient" type="submit">
-          Save Changes
-        </button>
-      </form>
+        {notice && <div className={`alert ${notice.type}`}>{notice.text}</div>}
 
-      <hr />
-      <h3>Security</h3>
-      <form onSubmit={changePassword}>
-        <div className="field">
-          <label>Current password</label>
-          <input
-            type="password"
-            value={pwd.currentPassword}
-            onChange={(e) => setPwd({ ...pwd, currentPassword: e.target.value })}
-            required
-          />
-        </div>
-        <div className="field">
-          <label>New password</label>
-          <input
-            type="password"
-            value={pwd.newPassword}
-            onChange={(e) => setPwd({ ...pwd, newPassword: e.target.value })}
-            required
-            minLength={6}
-          />
-        </div>
-        <button className="btn-gradient" type="submit">
-          Update Password
-        </button>
-      </form>
-    </div>
+        {tab === "details" ? (
+          <form onSubmit={saveDetails} className="narrow">
+            <p className="muted center-text small">Keep your student information accurate and up to date.</p>
+            <div className="field"><label>University Seat Number (USN)</label>
+              <input value={form.usn} onChange={(e) => setForm({ ...form, usn: e.target.value })} required /></div>
+            <div className="field"><label>Email address</label>
+              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></div>
+            <div className="field"><label>Phone number (optional)</label>
+              <input placeholder="Add your phone number" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+            <div className="field"><label>Address (optional)</label>
+              <textarea rows="3" placeholder="Add your address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
+            <button className="btn-primary block" disabled={busy}>{busy ? "Saving…" : "Save Changes →"}</button>
+          </form>
+        ) : (
+          <form onSubmit={savePassword} className="narrow">
+            <p className="muted center-text small">Use a strong password you don't use elsewhere.</p>
+            <div className="field"><label>Current password</label>
+              <input type="password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} required /></div>
+            <div className="field"><label>New password</label>
+              <input type="password" minLength="6" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} required /></div>
+            <div className="field"><label>Confirm new password</label>
+              <input type="password" minLength="6" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required /></div>
+            <button className="btn-primary block" disabled={busy}>{busy ? "Updating…" : "Update Password →"}</button>
+          </form>
+        )}
+      </div>
+    </>
   );
 }

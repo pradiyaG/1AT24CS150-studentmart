@@ -1,108 +1,74 @@
-import { useEffect, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
-import axios from "axios";
-import "../styles/Cart.css";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { errMsg, money } from "../utils/api";
+import { useCart } from "../context/CartContext";
+import ProductImage from "./ProductImage";
 
 export default function Cart() {
-  const { refreshCart } = useOutletContext();
-  const [cart, setCart] = useState({ items: [], totalItems: 0, subtotal: 0 });
-  const [loading, setLoading] = useState(true);
+  const { items, count, update, remove, clear } = useCart();
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
 
-  const apply = async (request) => {
-    try {
-      const { data } = await request;
-      setCart(data);
-      refreshCart();
-    } catch (err) {
-      alert(err.response?.data?.message || "Something went wrong");
-    }
+  const guard = async (fn) => {
+    setError("");
+    try { await fn(); } catch (e) { setError(errMsg(e)); }
   };
 
-  useEffect(() => {
-    axios
-      .get("/cart")
-      .then(({ data }) => setCart(data))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const update = (id, action) => apply(axios.put("/cart/update", { productId: id, action }));
-  const remove = (id) => apply(axios.delete(`/cart/remove/${id}`));
-  const clear = () => apply(axios.delete("/cart/clear"));
+  const total = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
   return (
-    <div className="cart-page">
-      <div className="cart-head">
+    <>
+      <div className="page-head">
         <div>
-          <span className="eyebrow">STUDENTMART STORE</span>
+          <p className="eyebrow">STUDENTMART STORE</p>
           <h1>Shopping Cart 🛒</h1>
-          <p>Review and manage your selected products.</p>
+          <p className="muted">Review and manage your selected products.</p>
         </div>
-        <Link to="/products" className="btn-outline">
-          ← Continue Shopping
-        </Link>
+        <button className="btn-outline" onClick={() => navigate("/products")}>← Continue Shopping</button>
       </div>
 
-      {loading ? (
-        <p className="loading">Loading cart...</p>
-      ) : (
-        <div className="cart-layout">
-          <div className="cart-items">
-            {cart.items.length === 0 && <div className="cart-empty">Your cart is empty.</div>}
+      {error && <div className="alert error">{error}</div>}
 
-            {cart.items.map(({ product, quantity }) => (
-              <div className="cart-item" key={product._id}>
-                <div className="ci-left">
-                  <div className="ci-img">
-                    {product.image ? <img src={product.image} alt={product.name} /> : <span>🛍️</span>}
-                  </div>
-                  <div className="qty">
-                    <button disabled={quantity <= 1} onClick={() => update(product._id, "dec")}>
-                      −
-                    </button>
-                    <span>{quantity}</span>
-                    <button className="plus" disabled={product.stock <= 0} onClick={() => update(product._id, "inc")}>
-                      +
-                    </button>
-                  </div>
-                </div>
+      <div className="cart-layout">
+        <div className="card cart-list">
+          {items.length === 0 && (
+            <div className="empty">
+              <h3>Your cart is empty</h3>
+              <p className="muted">Add a few products and they'll show up here.</p>
+              <button className="btn-primary" onClick={() => navigate("/products")}>Browse products</button>
+            </div>
+          )}
 
-                <div className="ci-mid">
-                  <span className="pill">{product.category}</span>
-                  <h3>{product.name}</h3>
-                  <p className="each">₹{product.price.toFixed(2)} each</p>
-                  <p className="avail">Available stock: {product.stock}</p>
-                </div>
-
-                <div className="ci-right">
-                  <div className="ci-total">₹{(product.price * quantity).toFixed(2)}</div>
-                  <button className="remove" onClick={() => remove(product._id)}>
-                    Remove
-                  </button>
+          {items.map(({ product, quantity }) => (
+            <div className="cart-item" key={product._id}>
+              <div className="cart-thumb"><ProductImage src={product.image} alt={product.name} /></div>
+              <div className="cart-info">
+                <span className="pill">{product.category}</span>
+                <h3>{product.name}</h3>
+                <p className="muted">{money(product.price)} each</p>
+                <small className="stock-note">Available stock: {product.stock}</small>
+                <div className="qty">
+                  <button disabled={quantity <= 1} onClick={() => guard(() => update(product._id, quantity - 1))}>−</button>
+                  <span>{quantity}</span>
+                  <button disabled={product.stock <= 0} onClick={() => guard(() => update(product._id, quantity + 1))}>+</button>
                 </div>
               </div>
-            ))}
-          </div>
-
-          <aside className="summary">
-            <h2>Order Summary</h2>
-            <div className="sum-row">
-              <span>Total Items</span>
-              <span>{cart.totalItems}</span>
+              <div className="cart-price">
+                <b>{money(product.price * quantity)}</b>
+                <button className="link-danger" onClick={() => guard(() => remove(product._id))}>Remove</button>
+              </div>
             </div>
-            <div className="sum-row">
-              <span>Subtotal</span>
-              <span>₹{cart.subtotal.toFixed(2)}</span>
-            </div>
-            <div className="sum-total">
-              <span>Total</span>
-              <span>₹{cart.subtotal.toFixed(2)}</span>
-            </div>
-            <button className="clear-btn" onClick={clear} disabled={cart.items.length === 0}>
-              Clear Cart
-            </button>
-          </aside>
+          ))}
         </div>
-      )}
-    </div>
+
+        <div className="card summary">
+          <h2>Order Summary</h2>
+          <div className="row"><span className="muted">Total Items</span><span>{count}</span></div>
+          <div className="row"><span className="muted">Subtotal</span><span>{money(total)}</span></div>
+          <div className="row total"><span>Total</span><b>{money(total)}</b></div>
+          <button className="btn-danger block" disabled={items.length === 0} onClick={() => guard(clear)}>Clear Cart</button>
+        </div>
+      </div>
+    </>
   );
 }

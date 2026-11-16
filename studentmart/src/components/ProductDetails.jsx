@@ -1,62 +1,81 @@
 import { useEffect, useState } from "react";
-import { Link, useOutletContext, useParams } from "react-router-dom";
-import axios from "axios";
-import "../styles/ProductDetails.css";
+import { useNavigate, useParams } from "react-router-dom";
+import api, { errMsg, money } from "../utils/api";
+import { useAuth } from "../context/AuthContext";
+import { useCart } from "../context/CartContext";
+import ProductImage from "./ProductImage";
 
 export default function ProductDetails() {
   const { id } = useParams();
-  const { refreshCart } = useOutletContext();
+  const navigate = useNavigate();
+  const { isAdmin } = useAuth();
+  const { add } = useCart();
   const [product, setProduct] = useState(null);
-  const [error, setError] = useState("");
-  const [added, setAdded] = useState(false);
-
-  const load = () =>
-    axios
-      .get(`/products/${id}`)
-      .then(({ data }) => setProduct(data))
-      .catch(() => setError("Product not found"));
+  const [notice, setNotice] = useState(null);
 
   useEffect(() => {
-    load();
+    api.get(`/products/${id}`)
+      .then((r) => setProduct(r.data))
+      .catch((e) => setNotice({ type: "error", text: errMsg(e) }));
   }, [id]);
 
   const addToCart = async () => {
     try {
-      await axios.post("/cart/add", { productId: id });
-      setAdded(true);
-      await Promise.all([load(), refreshCart()]);
-      setTimeout(() => setAdded(false), 1800);
-    } catch (err) {
-      alert(err.response?.data?.message || "Could not add to cart");
+      await add(product._id, 1);
+      setProduct((p) => ({ ...p, stock: p.stock - 1 }));
+      setNotice({ type: "success", text: "Added to your cart." });
+    } catch (e) {
+      setNotice({ type: "error", text: errMsg(e) });
     }
   };
 
-  if (error) return <p className="loading">{error}</p>;
-  if (!product) return <p className="loading">Loading product...</p>;
+  const remove = async () => {
+    if (!window.confirm(`Delete "${product.name}"?`)) return;
+    try {
+      await api.delete(`/products/${id}`);
+      navigate("/products");
+    } catch (e) {
+      setNotice({ type: "error", text: errMsg(e) });
+    }
+  };
 
   return (
-    <div className="pd">
-      <Link to="/products" className="pd-back">
-        ← Back to Products
-      </Link>
-
-      <div className="pd-card">
-        <div className="pd-img">
-          {product.image ? <img src={product.image} alt={product.name} /> : <span>🛍️</span>}
+    <>
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">STUDENTMART STORE</p>
+          <h1>Product Details</h1>
         </div>
-        <div className="pd-info">
-          <span className="pill">{product.category}</span>
-          <h1>{product.name}</h1>
-          <p className="pd-desc">{product.description}</p>
-          <div className="pd-price">₹{product.price.toFixed(2)}</div>
-          <span className={`stock-pill${product.stock === 0 ? " out" : ""}`}>
-            {product.stock === 0 ? "Out of stock" : `${product.stock} available`}
-          </span>
-          <button className="btn-primary" disabled={product.stock === 0} onClick={addToCart}>
-            {added ? "✓ Added to Cart" : "🛒 Add to Cart"}
-          </button>
-        </div>
+        <button className="btn-outline" onClick={() => navigate("/products")}>← Back to Products</button>
       </div>
-    </div>
+
+      {notice && <div className={`alert ${notice.type}`}>{notice.text}</div>}
+
+      {product && (
+        <div className="card details">
+          <div className="details-img"><ProductImage src={product.image} alt={product.name} /></div>
+          <div className="details-info">
+            <span className="pill">{product.category}</span>
+            <h2>{product.name}</h2>
+            <p className="muted">{product.description}</p>
+            <div className="price big">{money(product.price)}</div>
+            <span className={`pill ${product.stock > 0 ? "ok" : "bad"}`}>
+              {product.stock > 0 ? `${product.stock} available` : "Out of stock"}
+            </span>
+
+            <button className="btn-solid block" disabled={product.stock === 0} onClick={addToCart}>
+              🛒 Add to Cart
+            </button>
+
+            {isAdmin && (
+              <div className="admin-actions">
+                <button className="btn-edit" onClick={() => navigate(`/edit-product/${id}`)}>Edit</button>
+                <button className="btn-delete" onClick={remove}>Delete</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -1,80 +1,80 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { errMsg } from "../utils/api";
 
 export default function Login() {
+  const { user, login } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ email: "", password: "" });
+  const [role, setRole] = useState("user");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  if (user) return <Navigate to="/dashboard" replace />;
 
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     setError("");
-    setLoading(true);
+    setBusy(true);
     try {
-      const { data } = await axios.post("/auth/login", form);
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
+      await login(email.trim(), password, role);
       navigate("/dashboard");
     } catch (err) {
-      setError(err.response?.data?.message || "Login failed");
+      setError(errMsg(err));
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
     <div className="auth-page">
-      <div className="auth-card">
-        <div className="brand">
-          <div className="brand-logo">S</div>
+      <form className="auth-card" onSubmit={submit}>
+        <div className="brand center">
+          <div className="logo">S</div>
           <div>
             <div className="brand-name">StudentMart</div>
             <div className="brand-sub">Your student space</div>
           </div>
         </div>
 
-        <span className="eyebrow">WELCOME BACK</span>
-        <h1>Welcome back!</h1>
-        <p className="subtitle">Sign in to continue to your student portal.</p>
+        <p className="eyebrow">WELCOME BACK</p>
+        <h1 className="auth-title">Welcome back!</h1>
+        <p className="muted">Sign in to continue to your student portal.</p>
 
-        {error && <div className="error-text">{error}</div>}
-
-        <form onSubmit={handleSubmit}>
-          <div className="field">
-            <label>Email address</label>
-            <input
-              type="email"
-              name="email"
-              placeholder="you@example.com"
-              value={form.email}
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div className="field">
-            <label>Password</label>
-            <input
-              type="password"
-              name="password"
-              placeholder="Enter your password"
-              value={form.password}
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <button className="btn-gradient" type="submit" disabled={loading}>
-            {loading ? "Signing in..." : "Sign In →"}
+        <div className="segmented" role="tablist">
+          <button type="button" className={role === "user" ? "on" : ""} onClick={() => setRole("user")}>
+            Student login
           </button>
-        </form>
+          <button type="button" className={role === "admin" ? "on" : ""} onClick={() => setRole("admin")}>
+            Admin login
+          </button>
+        </div>
 
-        <p className="auth-switch">
-          New to StudentMart? <Link to="/register">Create an account</Link>
-        </p>
-      </div>
+        {error && <div className="alert error">{error}</div>}
+
+        <div className="field">
+          <label>Email address</label>
+          <input type="email" placeholder="you@example.com" value={email}
+            onChange={(e) => setEmail(e.target.value)} required />
+        </div>
+        <div className="field">
+          <label>Password</label>
+          <input type="password" placeholder="Enter your password" value={password}
+            onChange={(e) => setPassword(e.target.value)} required />
+        </div>
+
+        <button className="btn-primary block" disabled={busy}>
+          {busy ? "Signing in…" : "Sign In →"}
+        </button>
+
+        {role === "user" && (
+          <p className="auth-foot">
+            New to StudentMart? <Link to="/register">Create an account</Link>
+          </p>
+        )}
+      </form>
     </div>
   );
 }

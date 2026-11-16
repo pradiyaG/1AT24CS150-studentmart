@@ -1,14 +1,11 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 export default function Logout() {
-  const navigate = useNavigate();
-
+  const { logout } = useAuth();
   useEffect(() => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/login", { replace: true });
-  }, [navigate]);
-
-  return null;
+    logout();
+  }, []);
+  return <Navigate to="/login" replace />;
 }

@@ -1,75 +1,76 @@
 import { useEffect, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
-import axios from "axios";
+import { Link } from "react-router-dom";
+import api from "../utils/api";
+import { useAuth } from "../context/AuthContext";
+import { useCart } from "../context/CartContext";
 
 export default function Dashboard() {
-  const { cartCount } = useOutletContext();
-  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user") || "null"));
+  const { user, isAdmin } = useAuth();
+  const { count } = useCart();
+  const [products, setProducts] = useState([]);
 
   useEffect(() => {
-    axios
-      .get("/auth/me")
-      .then(({ data }) => {
-        setUser(data);
-        localStorage.setItem("user", JSON.stringify(data));
-      })
-      .catch(() => {});
+    api.get("/products").then((r) => setProducts(r.data)).catch(() => {});
   }, []);
+
+  const units = products.reduce((n, p) => n + p.stock, 0);
+  const categories = new Set(products.map((p) => p.category)).size;
+  const low = products.filter((p) => p.stock <= 3).length;
+
+  const stats = isAdmin
+    ? [
+        ["Total products", products.length],
+        ["Units in stock", units],
+        ["Categories", categories],
+        ["Low stock items", low],
+      ]
+    : [
+        ["Products available", products.length],
+        ["Categories", categories],
+        ["Items in your cart", count],
+      ];
 
   return (
     <>
-      <div className="dash-top">
+      <div className="page-head">
         <div>
-          <span className="eyebrow">STUDENT WORKSPACE</span>
+          <p className="eyebrow">{isAdmin ? "ADMIN OVERVIEW" : "YOUR OVERVIEW"}</p>
           <h1>Dashboard</h1>
+          <p className="muted">
+            Welcome back, {user.usn}. {isAdmin ? "Manage the StudentMart catalogue from here." : "Browse products and fill your cart."}
+          </p>
         </div>
-        <div className="dash-badge">{cartCount}</div>
+        <span className="role-pill">{isAdmin ? "Admin" : "Student"}</span>
       </div>
 
-      <section className="hero">
-        <span className="eyebrow">YOUR SPACE. YOUR JOURNEY.</span>
-        <h2>Hello, {user?.usn || "Student"}! 👋</h2>
-        <p>
-          Everything you need to manage your student profile and explore StudentMart, all in one
-          place.
-        </p>
-        <Link to="/profile" className="hero-btn">
-          View my profile →
-        </Link>
-      </section>
-
-      <h3 className="section-title">Your account overview</h3>
       <div className="stat-grid">
-        <div className="stat-card">
-          <div className="icon-box">👤</div>
-          <div className="label">University Seat Number</div>
-          <div className="value">{user?.usn}</div>
-          <div className="hint">Student identification</div>
-        </div>
-        <div className="stat-card">
-          <div className="icon-box">✉</div>
-          <div className="label">Email address</div>
-          <div className="value">{user?.email}</div>
-          <div className="hint">Account contact</div>
-        </div>
+        {stats.map(([label, value]) => (
+          <div className="card stat" key={label}>
+            <span className="muted">{label}</span>
+            <strong>{value}</strong>
+          </div>
+        ))}
       </div>
 
-      <h3 className="section-title">Quick actions</h3>
-      <div className="action-grid">
-        <Link to="/profile" className="action-card">
-          <div className="icon-box">👤</div>
-          <h3>View Profile</h3>
-          <p>See your saved student information.</p>
+      <div className="quick-grid">
+        <Link to="/products" className="card quick">
+          <h3>Browse products</h3>
+          <p className="muted">See everything available in StudentMart.</p>
         </Link>
-        <Link to="/edit-profile" className="action-card">
-          <div className="icon-box">✎</div>
-          <h3>Edit Details</h3>
-          <p>Update your USN, email, phone or address.</p>
-        </Link>
-        <Link to="/edit-profile" className="action-card">
-          <div className="icon-box">◇</div>
-          <h3>Security</h3>
-          <p>Change your account password.</p>
+        {isAdmin ? (
+          <Link to="/add-product" className="card quick">
+            <h3>Add a product</h3>
+            <p className="muted">List a new item with price and stock.</p>
+          </Link>
+        ) : (
+          <Link to="/cart" className="card quick">
+            <h3>Open your cart</h3>
+            <p className="muted">Review the products you have selected.</p>
+          </Link>
+        )}
+        <Link to="/profile" className="card quick">
+          <h3>My profile</h3>
+          <p className="muted">View and update your account details.</p>
         </Link>
       </div>
     </>

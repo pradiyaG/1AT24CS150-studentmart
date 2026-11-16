@@ -1,68 +1,77 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const Product = require("../models/Product");
-const auth = require("../middleware/auth");
+const { protect, adminOnly } = require("../middleware/authMiddleware");
 
 const router = express.Router();
+router.use(protect); // everything below needs a login
 
-// All products
+// Only these fields can be written (blocks mass-assignment)
+const pick = (b) => ({
+  name: b.name,
+  category: b.category,
+  price: Number(b.price),
+  stock: Number(b.stock),
+  description: b.description,
+  image: b.image || "",
+});
+
+const validId = (req, res, next) =>
+  mongoose.isValidObjectId(req.params.id)
+    ? next()
+    : res.status(400).json({ message: "Invalid product id." });
+
+// VIEW all: admin + user
 router.get("/", async (req, res) => {
   try {
-    res.json(await Product.find().sort({ createdAt: 1 }));
+    res.json(await Product.find().sort({ createdAt: -1 }));
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-// Single product
-router.get("/:id", async (req, res) => {
+// VIEW one: admin + user
+router.get("/:id", validId, async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
-    if (!product) return res.status(404).json({ message: "Product not found" });
+    if (!product) return res.status(404).json({ message: "Product not found." });
     res.json(product);
-  } catch {
-    res.status(404).json({ message: "Product not found" });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 });
 
-// Add product
-router.post("/", auth, async (req, res) => {
+// ADD: admin only
+router.post("/", adminOnly, async (req, res) => {
   try {
-    const { name, category, price, stock, description, image } = req.body;
-    if (!name || !category || price === "" || stock === "" || !description)
-      return res.status(400).json({ message: "Please fill all required fields" });
-    const product = await Product.create({
-      name,
-      category,
-      price: Number(price),
-      stock: Number(stock),
-      description,
-      image,
-      createdBy: req.userId,
+    res.status(201).json(await Product.create(pick(req.body)));
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+});
+
+// MODIFY: admin only
+router.put("/:id", adminOnly, validId, async (req, res) => {
+  try {
+    const product = await Product.findByIdAndUpdate(req.params.id, pick(req.body), {
+      new: true,
+      runValidators: true,
     });
-    res.status(201).json(product);
-  } catch (err) {
-    res.status(400).json({ message: err.message });
-  }
-});
-
-// Update product
-router.put("/:id", auth, async (req, res) => {
-  try {
-    const product = await Product.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    if (!product) return res.status(404).json({ message: "Product not found" });
+    if (!product) return res.status(404).json({ message: "Product not found." });
     res.json(product);
   } catch (err) {
     res.status(400).json({ message: err.message });
   }
 });
 
-// Delete product
-router.delete("/:id", auth, async (req, res) => {
+// REMOVE: admin only
+router.delete("/:id", adminOnly, validId, async (req, res) => {
   try {
-    await Product.findByIdAndDelete(req.params.id);
-    res.json({ message: "Product deleted" });
+    const product = await Product.findByIdAndDelete(req.params.id);
+    if (!product) return res.status(404).json({ message: "Product not found." });
+    res.json({ message: "Product removed." });
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    res.status(500).json({ message: err.message });
   }
 });
 

@@ -1,43 +1,49 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import axios from "axios";
+import { useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import api from "../utils/api";
+import { useAuth } from "../context/AuthContext";
 
 export default function Profile() {
-  const [user, setUser] = useState(null);
+  const { user, updateUser, isAdmin } = useAuth();
+  const navigate = useNavigate();
 
   useEffect(() => {
-    axios.get("/auth/me").then(({ data }) => setUser(data)).catch(() => {});
+    api.get("/auth/me").then((r) => updateUser(r.data)).catch(() => {});
   }, []);
 
-  if (!user) return <p className="loading">Loading profile...</p>;
-
   return (
-    <div className="panel">
-      <span className="eyebrow">STUDENT PROFILE</span>
-      <h1>My Profile</h1>
-
-      <div className="profile-row">
-        <span>University Seat Number</span>
-        <span>{user.usn}</span>
-      </div>
-      <div className="profile-row">
-        <span>Email address</span>
-        <span>{user.email}</span>
-      </div>
-      <div className="profile-row">
-        <span>Phone</span>
-        <span>{user.phone || "—"}</span>
-      </div>
-      <div className="profile-row">
-        <span>Address</span>
-        <span>{user.address || "—"}</span>
+    <>
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">YOUR ACCOUNT</p>
+          <h1>My Profile</h1>
+        </div>
+        <button className="btn-primary" onClick={() => navigate("/edit")}>✎ Edit Profile</button>
       </div>
 
-      <Link to="/edit-profile">
-        <button className="btn-gradient" type="button">
-          Edit Profile
-        </button>
-      </Link>
-    </div>
+      <div className="profile-grid">
+        <div className="card profile-card">
+          <div className="avatar">{user.usn?.[0]?.toUpperCase()}</div>
+          <h3>{user.usn}</h3>
+          <p className="muted small">{user.email}</p>
+          <span className="pill ok">● Account active</span>
+          {isAdmin && <span className="pill admin">Admin</span>}
+          <div className="divider" />
+          <Link to="/edit" className="link-strong">Edit your details →</Link>
+        </div>
+
+        <div className="card">
+          <p className="eyebrow center-text">PERSONAL INFORMATION</p>
+          <h2 className="center-text">Account details</h2>
+          <div className="rows">
+            <div className="row"><span className="muted">USN</span><b>{user.usn}</b></div>
+            <div className="row"><span className="muted">Email address</span><b>{user.email}</b></div>
+            <div className="row"><span className="muted">Phone number</span><b>{user.phone || "Not added"}</b></div>
+            <div className="row"><span className="muted">Address</span><b>{user.address || "Not added"}</b></div>
+          </div>
+          <Link to="/edit" state={{ tab: "password" }} className="soft-link">⬨ Change account password →</Link>
+        </div>
+      </div>
+    </>
   );
 }

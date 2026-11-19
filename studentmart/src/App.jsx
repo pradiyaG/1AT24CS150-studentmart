@@ -15,6 +15,8 @@ import ProductGrid from "./components/ProductGrid";
 import ProductForm from "./components/ProductForm";
 import ProductDetails from "./components/ProductDetails";
 import Cart from "./components/Cart";
+import Orders from "./components/Orders";
+import Customers from "./components/Customers";
 
 export default function App() {
   // Works whether or not your main.jsx already wraps <App /> in <BrowserRouter>
@@ -41,9 +43,16 @@ export default function App() {
             {/* Admin only */}
             <Route path="/add-product" element={<ProtectedRoute adminOnly><ProductForm /></ProtectedRoute>} />
             <Route path="/edit-product/:id" element={<ProtectedRoute adminOnly><ProductForm /></ProtectedRoute>} />
-
+            <Route path="/customers"
+  element={
+    <ProtectedRoute adminOnly>
+      <Customers />
+    </ProtectedRoute>
+  }
+/>
             {/* Cart: admin + user */}
             <Route path="/cart" element={<Cart />} />
+            <Route path="/orders" element={<Orders />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/login" replace />} />

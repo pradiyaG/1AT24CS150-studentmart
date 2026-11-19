@@ -1,17 +1,33 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { errMsg, money } from "../utils/api";
+import api, { errMsg, money } from "../utils/api";
 import { useCart } from "../context/CartContext";
 import ProductImage from "./ProductImage";
 
 export default function Cart() {
-  const { items, count, update, remove, clear } = useCart();
+  const { items, count, update, remove, clear, reload } = useCart();
   const navigate = useNavigate();
   const [error, setError] = useState("");
+  const [placing, setPlacing] = useState(false);
 
   const guard = async (fn) => {
     setError("");
     try { await fn(); } catch (e) { setError(errMsg(e)); }
+  };
+
+  // Saves the cart as an order in the database, then empties the cart
+  const placeOrder = async () => {
+    setError("");
+    setPlacing(true);
+    try {
+      const { data } = await api.post("/orders");
+      await reload();
+      navigate("/orders", { state: { placed: data.orderNumber } });
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setPlacing(false);
+    }
   };
 
   const total = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
@@ -66,6 +82,9 @@ export default function Cart() {
           <div className="row"><span className="muted">Total Items</span><span>{count}</span></div>
           <div className="row"><span className="muted">Subtotal</span><span>{money(total)}</span></div>
           <div className="row total"><span>Total</span><b>{money(total)}</b></div>
+          <button className="btn-primary block" disabled={items.length === 0 || placing} onClick={placeOrder}>
+            {placing ? "Placing order…" : "Place Order →"}
+          </button>
           <button className="btn-danger block" disabled={items.length === 0} onClick={() => guard(clear)}>Clear Cart</button>
         </div>
       </div>

@@ -1,33 +1,37 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../utils/api";
+import api, { money } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import Tilt from "./Tilt";
 
 export default function Dashboard() {
   const { user, isAdmin } = useAuth();
   const { count } = useCart();
   const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
 
   useEffect(() => {
     api.get("/products").then((r) => setProducts(r.data)).catch(() => {});
-  }, []);
+    api.get(isAdmin ? "/orders" : "/orders/my").then((r) => setOrders(r.data)).catch(() => {});
+  }, [isAdmin]);
 
   const units = products.reduce((n, p) => n + p.stock, 0);
-  const categories = new Set(products.map((p) => p.category)).size;
-  const low = products.filter((p) => p.stock <= 3).length;
+  const valid = orders.filter((o) => o.status !== "Cancelled");
+  const amount = money(valid.reduce((n, o) => n + o.totalAmount, 0));
 
   const stats = isAdmin
     ? [
         ["Total products", products.length],
         ["Units in stock", units],
-        ["Categories", categories],
-        ["Low stock items", low],
+        ["Total orders", orders.length],
+        ["Revenue", amount],
       ]
     : [
         ["Products available", products.length],
-        ["Categories", categories],
         ["Items in your cart", count],
+        ["Orders placed", orders.length],
+        ["Total spent", amount],
       ];
 
   return (
@@ -45,33 +49,54 @@ export default function Dashboard() {
 
       <div className="stat-grid">
         {stats.map(([label, value]) => (
-          <div className="card stat" key={label}>
-            <span className="muted">{label}</span>
-            <strong>{value}</strong>
-          </div>
+          <Tilt className="card stat" key={label} max={8}>
+            <span className="muted z1">{label}</span>
+            <strong className="z2">{value}</strong>
+          </Tilt>
         ))}
       </div>
 
       <div className="quick-grid">
-        <Link to="/products" className="card quick">
+        <Tilt as={Link} to="/products" className="card quick" max={8}>
           <h3>Browse products</h3>
           <p className="muted">See everything available in StudentMart.</p>
-        </Link>
+        </Tilt>
         {isAdmin ? (
-          <Link to="/add-product" className="card quick">
-            <h3>Add a product</h3>
-            <p className="muted">List a new item with price and stock.</p>
-          </Link>
-        ) : (
-          <Link to="/cart" className="card quick">
+  <>
+    <Tilt
+      as={Link}
+      to="/add-product"
+      className="card quick"
+      max={8}
+    >
+      <h3>Add a product</h3>
+      <p className="muted">
+        List a new item with price and stock.
+      </p>
+    </Tilt>
+
+    <Tilt
+      as={Link}
+      to="/customers"
+      className="card quick"
+      max={8}
+    >
+      <h3>Manage customers</h3>
+      <p className="muted">
+        View registered students and their account details.
+      </p>
+    </Tilt>
+  </>
+) : (
+          <Tilt as={Link} to="/cart" className="card quick" max={8}>
             <h3>Open your cart</h3>
             <p className="muted">Review the products you have selected.</p>
-          </Link>
+          </Tilt>
         )}
-        <Link to="/profile" className="card quick">
-          <h3>My profile</h3>
-          <p className="muted">View and update your account details.</p>
-        </Link>
+        <Tilt as={Link} to="/orders" className="card quick" max={8}>
+          <h3>{isAdmin ? "View orders" : "My orders"}</h3>
+          <p className="muted">{isAdmin ? "See what students have purchased." : "Track everything you have bought."}</p>
+        </Tilt>
       </div>
     </>
   );

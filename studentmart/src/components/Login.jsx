@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { errMsg } from "../utils/api";
+import Logo from "./Logo";
+import Shapes from "./Shapes";
+import Tilt from "./Tilt";
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -30,9 +33,10 @@ export default function Login() {
 
   return (
     <div className="auth-page">
-      <form className="auth-card" onSubmit={submit}>
+      <Shapes />
+      <Tilt as="form" max={5} className="auth-card" onSubmit={submit}>
         <div className="brand center">
-          <div className="logo">S</div>
+          <Logo size={56} />
           <div>
             <div className="brand-name">StudentMart</div>
             <div className="brand-sub">Your student space</div>
@@ -74,7 +78,7 @@ export default function Login() {
             New to StudentMart? <Link to="/register">Create an account</Link>
           </p>
         )}
-      </form>
+      </Tilt>
     </div>
   );
 }

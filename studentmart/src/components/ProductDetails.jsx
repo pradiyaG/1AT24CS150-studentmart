@@ -4,6 +4,7 @@ import api, { errMsg, money } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import ProductImage from "./ProductImage";
+import Tilt from "./Tilt";
 
 export default function ProductDetails() {
   const { id } = useParams();
@@ -53,7 +54,7 @@ export default function ProductDetails() {
 
       {product && (
         <div className="card details">
-          <div className="details-img"><ProductImage src={product.image} alt={product.name} /></div>
+          <Tilt className="details-img" max={10}><ProductImage src={product.image} alt={product.name} /></Tilt>
           <div className="details-info">
             <span className="pill">{product.category}</span>
             <h2>{product.name}</h2>
@@ -66,7 +67,6 @@ export default function ProductDetails() {
             <button className="btn-solid block" disabled={product.stock === 0} onClick={addToCart}>
               🛒 Add to Cart
             </button>
-
             {isAdmin && (
               <div className="admin-actions">
                 <button className="btn-edit" onClick={() => navigate(`/edit-product/${id}`)}>Edit</button>

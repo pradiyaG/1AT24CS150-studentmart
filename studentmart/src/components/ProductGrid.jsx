@@ -4,6 +4,7 @@ import api, { CATEGORIES, errMsg, money } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import ProductImage from "./ProductImage";
+import Tilt from "./Tilt";
 
 export default function ProductGrid() {
   const { isAdmin } = useAuth();
@@ -91,7 +92,7 @@ export default function ProductGrid() {
       ) : (
         <div className="product-grid">
           {visible.map((p) => (
-            <div className="product-card" key={p._id}>
+            <Tilt className="product-card" key={p._id} max={9}>
               <div className="product-img"><ProductImage src={p.image} alt={p.name} /></div>
               <span className="pill">{p.category}</span>
               <h3>{p.name}</h3>
@@ -113,7 +114,7 @@ export default function ProductGrid() {
                   <button className="btn-delete" onClick={() => remove(p)}>Delete</button>
                 </div>
               )}
-            </div>
+            </Tilt>
           ))}
         </div>
       )}

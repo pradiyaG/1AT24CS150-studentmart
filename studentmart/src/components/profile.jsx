@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../utils/api";
 import { useAuth } from "../context/AuthContext";
+import Tilt from "./Tilt";
 
 export default function Profile() {
   const { user, updateUser, isAdmin } = useAuth();
@@ -22,7 +23,7 @@ export default function Profile() {
       </div>
 
       <div className="profile-grid">
-        <div className="card profile-card">
+        <Tilt className="card profile-card" max={7}>
           <div className="avatar">{user.usn?.[0]?.toUpperCase()}</div>
           <h3>{user.usn}</h3>
           <p className="muted small">{user.email}</p>
@@ -30,7 +31,7 @@ export default function Profile() {
           {isAdmin && <span className="pill admin">Admin</span>}
           <div className="divider" />
           <Link to="/edit" className="link-strong">Edit your details →</Link>
-        </div>
+        </Tilt>
 
         <div className="card">
           <p className="eyebrow center-text">PERSONAL INFORMATION</p>

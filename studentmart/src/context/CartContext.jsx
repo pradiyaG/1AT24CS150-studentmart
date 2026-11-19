@@ -30,6 +30,7 @@ export function CartProvider({ children }) {
 
   const value = {
     items,
+    reload: load,
     count: items.reduce((n, i) => n + i.quantity, 0),
     add: (productId, quantity = 1) => run(api.post("/cart/add", { productId, quantity })),
     update: (productId, quantity) => run(api.put("/cart/update", { productId, quantity })),

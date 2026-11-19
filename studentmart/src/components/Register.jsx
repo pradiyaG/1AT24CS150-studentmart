@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api, { errMsg } from "../utils/api";
+import Logo from "./Logo";
+import Shapes from "./Shapes";
+import Tilt from "./Tilt";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -27,9 +30,10 @@ export default function Register() {
 
   return (
     <div className="auth-page">
-      <form className="auth-card" onSubmit={submit}>
+      <Shapes />
+      <Tilt as="form" max={5} className="auth-card" onSubmit={submit}>
         <div className="brand center">
-          <div className="logo">S</div>
+          <Logo size={56} />
           <div>
             <div className="brand-name">StudentMart</div>
             <div className="brand-sub">Your student space</div>
@@ -65,7 +69,7 @@ export default function Register() {
         <p className="auth-foot">
           Already have an account? <Link to="/login">Sign in</Link>
         </p>
-      </form>
+      </Tilt>
     </div>
   );
 }
